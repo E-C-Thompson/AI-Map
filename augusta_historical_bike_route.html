@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Augusta Historical Bike Route - Civil War & Lost Cause Memory</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin=""/>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+        
+        .info-header {
+            position: absolute;
+            top: 10px;
+            left: 60px;
+            z-index: 1000;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            max-width: 400px;
+        }
+        
+        .info-header h1 {
+            font-size: 20px;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .info-header p {
+            font-size: 13px;
+            color: #7f8c8d;
+            line-height: 1.4;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            right: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            font-size: 13px;
+            line-height: 1.8;
+        }
+        
+        .legend h3 {
+            margin-bottom: 10px;
+            font-size: 15px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+        
+        .legend-marker {
+            width: 24px;
+            height: 24px;
+            margin-right: 10px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+        
+        .monument-marker {
+            background: #c0392b;
+            color: white;
+        }
+        
+        .cemetery-marker {
+            background: #7f8c8d;
+            color: white;
+        }
+        
+        .historic-site-marker {
+            background: #16a085;
+            color: white;
+        }
+        
+        .route-line {
+            width: 30px;
+            height: 3px;
+            background: #3498db;
+            margin-right: 10px;
+        }
+        
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+        }
+        
+        .popup-content h3 {
+            margin: 0 0 8px 0;
+            color: #2c3e50;
+            font-size: 16px;
+        }
+        
+        .popup-content p {
+            margin: 5px 0;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #34495e;
+        }
+        
+        .popup-content .site-type {
+            display: inline-block;
+            background: #ecf0f1;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+        
+        @media (max-width: 768px) {
+            .info-header {
+                position: relative;
+                top: 0;
+                left: 0;
+                max-width: 100%;
+                border-radius: 0;
+                margin-bottom: 0;
+            }
+            
+            #map {
+                height: calc(100vh - 90px);
+            }
+            
+            .legend {
+                bottom: 10px;
+                right: 10px;
+                left: 10px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="info-header">
+        <h1>🚴 Augusta Historical Bike Route</h1>
+        <p>Civil War & Lost Cause Memory Sites</p>
+    </div>
+    
+    <div id="map"></div>
+    
+    <div class="legend">
+        <h3>Legend</h3>
+        <div class="legend-item">
+            <div class="route-line"></div>
+            <span>Bike Route</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-marker monument-marker">M</div>
+            <span>Confederate Monuments</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-marker cemetery-marker">C</div>
+            <span>Cemeteries & Memorials</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-marker historic-site-marker">H</div>
+            <span>Historic Sites</span>
+        </div>
+    </div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin=""></script>
+    
+    <script>
+        // Route coordinates from GPX file
+        const routeCoordinates = [[33.479477, -81.96959], [33.479532, -81.969617], [33.479755, -81.969472], [33.479519, -81.96962], [33.47942, -81.969419], [33.479731, -81.969112], [33.479804, -81.968706], [33.479736, -81.968464], [33.479579, -81.968061], [33.479414, -81.967607], [33.479256, -81.96721], [33.479159, -81.966787], [33.478976, -81.966284], [33.478846, -81.965795], [33.478675, -81.96531], [33.478472, -81.964844], [33.478277, -81.964394], [33.478122, -81.964004], [33.477964, -81.963665], [33.477756, -81.963207], [33.477563, -81.962727], [33.477346, -81.962247], [33.477102, -81.961824], [33.476947, -81.961387], [33.476768, -81.961], [33.476587, -81.960681], [33.476394, -81.960524], [33.476047, -81.960636], [33.476205, -81.960322], [33.476208, -81.95998], [33.476024, -81.959578], [33.475856, -81.9592], [33.475698, -81.958845], [33.475467, -81.958416], [33.475301, -81.957884], [33.475537, -81.957584], [33.475881, -81.957381], [33.476185, -81.957184], [33.476462, -81.957036], [33.47674, -81.956856], [33.477119, -81.95662], [33.477524, -81.956372], [33.477959, -81.956065], [33.478267, -81.955655], [33.478608, -81.955295], [33.479053, -81.955132], [33.479188, -81.955984], [33.479431, -81.956602], [33.479655, -81.957197], [33.479923, -81.95769], [33.480113, -81.958173], [33.479949, -81.958594], [33.479617, -81.958804], [33.479301, -81.95891], [33.479263, -81.959189], [33.479476, -81.959653], [33.479662, -81.960133], [33.479835, -81.960627], [33.480068, -81.961158], [33.480242, -81.961647], [33.480444, -81.962129], [33.480624, -81.96265], [33.480831, -81.963245], [33.481077, -81.963787], [33.481389, -81.964448], [33.48165, -81.965161], [33.481839, -81.965718], [33.482063, -81.966308], [33.482263, -81.966876], [33.48248, -81.967486], [33.482674, -81.968072], [33.48286, -81.968719], [33.482998, -81.969332], [33.483135, -81.969994], [33.483275, -81.970628], [33.483434, -81.971239], [33.483858, -81.971464], [33.484334, -81.971644], [33.484694, -81.97204], [33.485235, -81.971983], [33.485742, -81.971736], [33.486259, -81.971541], [33.486722, -81.971437], [33.487222, -81.971382], [33.487745, -81.971184], [33.488075, -81.970929], [33.488335, -81.970671], [33.488555, -81.970404], [33.48877, -81.970081], [33.488951, -81.969584], [33.48915, -81.96885], [33.48929, -81.9682], [33.489395, -81.967663], [33.489633, -81.967019], [33.490013, -81.96652], [33.490288, -81.966251], [33.490528, -81.965935], [33.490642, -81.965868], [33.490928, -81.966292], [33.491115, -81.966929], [33.491241, -81.967371], [33.491349, -81.967759], [33.491436, -81.968056], [33.491484, -81.968245], [33.491574, -81.968494], [33.491641, -81.968773], [33.491728, -81.969093], [33.491837, -81.969493], [33.491981, -81.970008], [33.492136, -81.970525], [33.49228, -81.971034], [33.492352, -81.971328], [33.492352, -81.971336], [33.492348, -81.971327], [33.492386, -81.971449], [33.492544, -81.97199], [33.492687, -81.972474], [33.49286, -81.972891], [33.49322, -81.972838], [33.493639, -81.972638], [33.494108, -81.972417], [33.49454, -81.972249], [33.494968, -81.972077], [33.495326, -81.971911], [33.495624, -81.971785], [33.495909, -81.971654], [33.496139, -81.971565], [33.4962, -81.971375], [33.496195, -81.971076], [33.496424, -81.970828], [33.496657, -81.970704], [33.496732, -81.970549], [33.496636, -81.970127], [33.496796, -81.969718], [33.496994, -81.969544], [33.497174, -81.969368], [33.497291, -81.969306], [33.497291, -81.96931], [33.497302, -81.96931], [33.497323, -81.969297], [33.497354, -81.969293], [33.497364, -81.969288], [33.497364, -81.969289], [33.497366, -81.969292], [33.497376, -81.969294], [33.497403, -81.969268], [33.49741, -81.969262], [33.49741, -81.969262], [33.49741, -81.969262], [33.49741, -81.969262], [33.497413, -81.969261], [33.497441, -81.969294], [33.497457, -81.969373], [33.497463, -81.969381], [33.497456, -81.96938], [33.497438, -81.969449], [33.497456, -81.969521], [33.497458, -81.969521], [33.497404, -81.969623], [33.49675, -81.969844], [33.496754, -81.970362], [33.496905, -81.970839], [33.497005, -81.971186], [33.496792, -81.971434], [33.496099, -81.971739], [33.495164, -81.972106], [33.494163, -81.972523], [33.493293, -81.97289], [33.492918, -81.973033], [33.49293, -81.97303], [33.492845, -81.973085], [33.492329, -81.973296], [33.491885, -81.973485], [33.491389, -81.973674], [33.490985, -81.973839], [33.490597, -81.973988], [33.490195, -81.974134], [33.490122, -81.974134], [33.489845, -81.973647], [33.48957, -81.97314], [33.489085, -81.973198], [33.48865, -81.973045], [33.48835, -81.972575], [33.488309, -81.972209], [33.487972, -81.972082], [33.487478, -81.971965], [33.486841, -81.97196], [33.486236, -81.97215], [33.485663, -81.972419], [33.485087, -81.972673], [33.484529, -81.972926], [33.484027, -81.973151], [33.48351, -81.973385], [33.482973, -81.973623], [33.482514, -81.973817], [33.482072, -81.974015], [33.48164, -81.974199], [33.481239, -81.974433], [33.481273, -81.974856], [33.481408, -81.975462], [33.481511, -81.976144], [33.481658, -81.976875], [33.481808, -81.977542], [33.481952, -81.978172], [33.482108, -81.978865], [33.482254, -81.979575], [33.482381, -81.980249], [33.482438, -81.98087], [33.482506, -81.981417], [33.482629, -81.981846], [33.482759, -81.982287], [33.482964, -81.982482], [33.483128, -81.982676], [33.483297, -81.982976], [33.483509, -81.983344], [33.48375, -81.983821], [33.483954, -81.984287], [33.484196, -81.984827], [33.484406, -81.98527], [33.484658, -81.985792], [33.484854, -81.986212], [33.48505, -81.986498], [33.485506, -81.987007], [33.486272, -81.987667], [33.486972, -81.988308], [33.487506, -81.988741], [33.487917, -81.989096], [33.488303, -81.989646], [33.488513, -81.990367], [33.488848, -81.990836], [33.489269, -81.990971], [33.489796, -81.991086], [33.49031, -81.99131], [33.49086, -81.991349], [33.491418, -81.991552], [33.491783, -81.991947], [33.491998, -81.992523], [33.492242, -81.993088], [33.492503, -81.993536], [33.49286, -81.993845], [33.493241, -81.994007], [33.493676, -81.994034], [33.494091, -81.994081], [33.494527, -81.994178], [33.495062, -81.994276], [33.495604, -81.994379], [33.49613, -81.994451], [33.496599, -81.994566], [33.497064, -81.994684], [33.497439, -81.994782], [33.497766, -81.994883], [33.498116, -81.99486], [33.498319, -81.994485], [33.49847, -81.995032], [33.49763, -81.99586], [33.497235, -81.995974], [33.49689, -81.996022], [33.496543, -81.996001], [33.49605, -81.995959], [33.495915, -81.996114], [33.495657, -81.996233], [33.495389, -81.996124], [33.495291, -81.996165], [33.495209, -81.996346], [33.495079, -81.996644], [33.494953, -81.997014], [33.494641, -81.997244], [33.494216, -81.997022], [33.493891, -81.996817], [33.493507, -81.996544], [33.493009, -81.996193], [33.49248, -81.995899], [33.491959, -81.995699], [33.491387, -81.995515], [33.490823, -81.995366], [33.490281, -81.995228], [33.489752, -81.99507], [33.489281, -81.994905], [33.488879, -81.99477], [33.488529, -81.994667], [33.488182, -81.994552], [33.487724, -81.994428], [33.487406, -81.994617], [33.487153, -81.994591], [33.48689, -81.994418], [33.486589, -81.994158], [33.486307, -81.993966], [33.485996, -81.993816], [33.485648, -81.993689], [33.485274, -81.993534], [33.485004, -81.993294], [33.484645, -81.993433], [33.484329, -81.993277], [33.484158, -81.992851], [33.484021, -81.992443], [33.483888, -81.992107], [33.483755, -81.991755], [33.483573, -81.991444], [33.483274, -81.991182], [33.482855, -81.991026], [33.48245, -81.99088], [33.482016, -81.990653], [33.481586, -81.990252], [33.481285, -81.989863], [33.481058, -81.989287], [33.480873, -81.988723], [33.480684, -81.988164], [33.480497, -81.987623], [33.48029, -81.987024], [33.480025, -81.986483], [33.479693, -81.985961], [33.479378, -81.985548], [33.47909, -81.985186], [33.478777, -81.984801], [33.478509, -81.984497], [33.47841, -81.984393], [33.478418, -81.984389], [33.478418, -81.984389], [33.478421, -81.984381], [33.478476, -81.984251], [33.478494, -81.984201], [33.478486, -81.984177], [33.478436, -81.984076], [33.478461, -81.984031], [33.478632, -81.983813], [33.478565, -81.983756], [33.478255, -81.983574], [33.477957, -81.983356], [33.477624, -81.983146], [33.477341, -81.982953], [33.477059, -81.982739], [33.476769, -81.982589], [33.476459, -81.982323], [33.476087, -81.982079], [33.475623, -81.981805], [33.475057, -81.981454], [33.474853, -81.981273], [33.47457, -81.980954], [33.474263, -81.980618], [33.473975, -81.980315], [33.47368, -81.980003], [33.473454, -81.979746], [33.473283, -81.97944], [33.473148, -81.979005], [33.472862, -81.978576], [33.472753, -81.978291], [33.47265, -81.977959], [33.472456, -81.977397], [33.472292, -81.976945], [33.472074, -81.976361], [33.471925, -81.975885], [33.472215, -81.975397], [33.472707, -81.975157], [33.473169, -81.974929], [33.473621, -81.974689], [33.473767, -81.974473], [33.473531, -81.97402], [33.473683, -81.973679], [33.473366, -81.973316], [33.473139, -81.972966], [33.472882, -81.972563], [33.472475, -81.972135], [33.472017, -81.971797], [33.471598, -81.971497], [33.471201, -81.971103], [33.470976, -81.970665], [33.47083, -81.970304], [33.471065, -81.970081], [33.471398, -81.969862], [33.471875, -81.96956], [33.472313, -81.96932], [33.472633, -81.96914], [33.472662, -81.969115], [33.472662, -81.969115], [33.472706, -81.969082], [33.4731, -81.968882], [33.473474, -81.968626], [33.473787, -81.968417], [33.473729, -81.968039], [33.473484, -81.967377], [33.473296, -81.966793], [33.473039, -81.966087], [33.472807, -81.965456], [33.472573, -81.964771], [33.472359, -81.964104], [33.472118, -81.963411], [33.471887, -81.96275], [33.471675, -81.962118], [33.471454, -81.961509], [33.47122, -81.960942], [33.471044, -81.960414], [33.470955, -81.960079], [33.470863, -81.95978], [33.470735, -81.959369], [33.470743, -81.959268], [33.470717, -81.959174], [33.470659, -81.95892], [33.470577, -81.958709], [33.470563, -81.958527], [33.470639, -81.958508], [33.470674, -81.958538], [33.470901, -81.958854], [33.471059, -81.959282], [33.471179, -81.959609], [33.471508, -81.959617], [33.471952, -81.959446], [33.472267, -81.959947], [33.472464, -81.960525], [33.472627, -81.961018], [33.47284, -81.961629], [33.473021, -81.962057], [33.473174, -81.962498], [33.473341, -81.962996], [33.47352, -81.963511], [33.473813, -81.963722], [33.474138, -81.963523], [33.474296, -81.963408], [33.474485, -81.963275], [33.474777, -81.963747], [33.475104, -81.964456], [33.475317, -81.965036], [33.475603, -81.965149], [33.475928, -81.964963], [33.476225, -81.964811], [33.476463, -81.964689], [33.476646, -81.964728], [33.47692, -81.965266], [33.477164, -81.965919], [33.477394, -81.966545], [33.477628, -81.967151], [33.477861, -81.967796], [33.478106, -81.968398], [33.478305, -81.968845], [33.478757, -81.968703], [33.479004, -81.969054], [33.479208, -81.969188], [33.479351, -81.969568], [33.479424, -81.969545], [33.479418, -81.969549], [33.47942, -81.96956], [33.479433, -81.969564], [33.47944, -81.969566]];
+        
+        // Historical sites along the route
+        const historicalSites = [
+            {
+                name: "Confederate Monument at Greene Street",
+                lat: 33.4728,
+                lon: -81.9640,
+                type: "monument",
+                description: "A prominent Confederate monument erected in 1878, one of the earliest Confederate monuments in Georgia. Features a statue of a Confederate soldier atop a tall column, representing the Lost Cause narrative of the 'noble soldier.'"
+            },
+            {
+                name: "Magnolia Cemetery Confederate Section",
+                lat: 33.4707,
+                lon: -81.9589,
+                type: "cemetery",
+                description: "Contains the graves of hundreds of Confederate soldiers and several Confederate generals. The Confederate section was established shortly after the war and remains a site of Lost Cause commemoration with annual memorial services."
+            },
+            {
+                name: "Signers Monument (Greene Street)",
+                lat: 33.4735,
+                lon: -81.9669,
+                type: "historic",
+                description: "While primarily honoring signers of the Declaration of Independence, this monument stands within Augusta's historical district where Civil War memory is prominently preserved. The area contains several historical markers about the Confederacy."
+            },
+            {
+                name: "Augusta Arsenal Site",
+                lat: 33.4792,
+                lon: -81.9560,
+                type: "historic",
+                description: "The Augusta Arsenal was a significant Confederate munitions facility during the Civil War. The Confederacy used this facility to produce gunpowder and weapons. After the war, it became part of Lost Cause memory as a symbol of Southern industrial capability."
+            },
+            {
+                name: "Broad Street Historic District",
+                lat: 33.4740,
+                lon: -81.9620,
+                type: "historic",
+                description: "This historic district contains numerous markers and plaques commemorating Confederate leadership and the 'Southern way of life.' The area features buildings that served Confederate purposes during the war."
+            },
+            {
+                name: "Confederate Powder Works Chimney",
+                lat: 33.4780,
+                lon: -81.9870,
+                type: "monument",
+                description: "The 176-foot tall chimney is the only remaining structure of the Confederate Powder Works, the second-largest gunpowder factory in the Confederacy. It's one of Augusta's most visible monuments to Confederate industrial might and is central to Lost Cause commemoration."
+            },
+            {
+                name: "Walker Monument (Greene Street)",
+                lat: 33.4720,
+                lon: -81.9625,
+                type: "monument",
+                description: "Monument to Confederate General William H.T. Walker, killed during the Atlanta Campaign. Erected as part of the Lost Cause movement to honor Confederate military leadership and memorialize the 'War of Northern Aggression.'"
+            },
+            {
+                name: "Augusta Common & Confederate Memorial",
+                lat: 33.4715,
+                lon: -81.9605,
+                type: "monument",
+                description: "Historic green space containing Confederate memorial markers and monuments. Used for Confederate Memorial Day observances and other Lost Cause commemorative events throughout the 20th century."
+            }
+        ];
+        
+        // Initialize the map
+        const map = L.map('map', {
+            zoomControl: true,
+            scrollWheelZoom: true,
+            dragging: true,
+            touchZoom: true
+        }).setView([33.4750, -81.9750], 13);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19
+        }).addTo(map);
+        
+        // Draw the bike route
+        const routeLine = L.polyline(routeCoordinates, {
+            color: '#3498db',
+            weight: 4,
+            opacity: 0.8,
+            smoothFactor: 1
+        }).addTo(map);
+        
+        // Custom marker icons
+        function createCustomIcon(letter, colorClass) {
+            return L.divIcon({
+                html: `<div class="legend-marker ${colorClass}">${letter}</div>`,
+                className: 'custom-marker',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            });
+        }
+        
+        // Add markers for historical sites
+        historicalSites.forEach(site => {
+            let icon, markerType;
+            
+            if (site.type === 'monument') {
+                icon = createCustomIcon('M', 'monument-marker');
+                markerType = 'Confederate Monument';
+            } else if (site.type === 'cemetery') {
+                icon = createCustomIcon('C', 'cemetery-marker');
+                markerType = 'Cemetery/Memorial';
+            } else {
+                icon = createCustomIcon('H', 'historic-site-marker');
+                markerType = 'Historic Site';
+            }
+            
+            const popupContent = `
+                <div class="popup-content">
+                    <h3>${site.name}</h3>
+                    <p>${site.description}</p>
+                    <span class="site-type">${markerType}</span>
+                </div>
+            `;
+            
+            L.marker([site.lat, site.lon], { icon: icon })
+                .bindPopup(popupContent, { maxWidth: 300 })
+                .addTo(map);
+        });
+        
+        // Fit map to show the entire route
+        map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+        
+        // Mobile responsiveness
+        function handleResize() {
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 100);
+        }
+        
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', handleResize);
+    </script>
+</body>
+</html>
